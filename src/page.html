@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Keystone — an arch you cut stone by stone</title>
+<meta name="description" content="Cut an arch out of stone and watch where the weight of it actually goes. Limit analysis, drawn as a braid of every line of thrust that would work.">
+<style>
+  :root {
+    --ink: #f2ece2;
+    --ink-dim: #a99e8c;
+    --ink-faint: #7b7263;
+    --stone: #c9a26b;
+    --stone-dark: #6b5236;
+    --thrust: #7ff0d6;
+    --warn: #ffb27a;
+    --fail: #ff7d6b;
+    --panel: rgba(16, 14, 12, 0.72);
+    --edge: rgba(201, 162, 107, 0.22);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; }
+  body {
+    background: #0b0f16;
+    color: var(--ink);
+    font: 400 16px/1.5 "DejaVu Sans", system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /*
+   * One dock along the bottom: the explanation, the buttons, the numbers.
+   *
+   * Plates pinned to all four corners looked tidy in a desktop window and
+   * collided on a phone -- and because the drawing is fitted into the space no
+   * plate covers, one low strip is also what leaves the arch a wide band of its
+   * own in landscape instead of a sliver down the right-hand side.
+   */
+  #bar {
+    position: fixed; left: 12px; right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;        /* the gaps between plates are still canvas */
+  }
+  .plate {
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    padding: 12px 14px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  #bar > .plate { pointer-events: auto; }
+  #intro { flex: 1 1 10rem; max-width: 34rem; }
+  #intro h1 {
+    margin: 0; font-size: 1.32rem; font-weight: 700; letter-spacing: .04em;
+    text-transform: lowercase;
+  }
+  #intro h1 b { color: var(--stone); font-weight: 700; }
+  #intro p { margin: .4rem 0 0; font-size: .84rem; line-height: 1.45; color: var(--ink-dim); }
+  #intro p b { color: var(--ink); }
+  #intro b.thrust { color: var(--thrust); }
+  #intro p.doing { font-size: .8rem; border-top: 1px solid var(--edge); padding-top: .45rem; }
+
+  #readout { flex: 1 1 9rem; max-width: 30rem; font-size: .82rem; line-height: 1.45; }
+  #readout .verdict { font-weight: 700; font-size: .95rem; }
+  #readout dl { margin: .3rem 0 0; display: flex; flex-wrap: wrap; gap: .1rem 1rem; }
+  #readout .stat { display: flex; gap: .35rem; }
+  #readout dt { color: var(--ink-faint); }
+  #readout dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+  #controls {
+    display: flex; gap: 6px; padding: 6px;
+    flex: 0 0 auto;
+  }
+  button {
+    font: inherit; font-size: .82rem; color: var(--ink);
+    background: rgba(201,162,107,.12); border: 1px solid var(--edge);
+    border-radius: 7px; padding: 0 12px; min-height: 44px; min-width: 44px;
+    cursor: pointer;
+  }
+  button:active { background: rgba(201,162,107,.3); }
+  button.on { background: var(--stone); color: #1a1208; border-color: var(--stone); font-weight: 700; }
+
+  @media (max-width: 620px) {
+    #intro { padding: 9px 11px; }
+    #intro h1 { font-size: 1.1rem; }
+    #intro p { font-size: .76rem; }
+    #intro, #readout { flex-basis: 100%; max-width: none; }
+  }
+  @media (max-height: 460px) {
+    #intro p.what { display: none; }
+    /* A phone on its side has 390px of height in total. Everything the dock
+       takes, the arch cannot have. */
+    #bar { gap: 6px; left: 8px; right: 8px; bottom: max(8px, env(safe-area-inset-bottom)); }
+    .plate { padding: 7px 10px; border-radius: 8px; }
+    #intro h1 { font-size: 1rem; }
+    #intro p { font-size: .72rem; line-height: 1.35; }
+    #readout { font-size: .72rem; line-height: 1.35; }
+    #readout .verdict { font-size: .82rem; }
+    button { min-height: 38px; padding: 0 10px; font-size: .76rem; }
+  }
+</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+
+<div id="bar">
+  <div class="plate" id="intro">
+    <h1><b>key</b>stone</h1>
+    <p class="what">Stone takes no tension, so an arch stands only if its weight can reach the
+       abutments in pure compression. That path is the <b class="thrust">line of thrust</b>, and
+       the shaded band is every one of them that would work. Where the band closes to a hair, the
+       arch is at its limit.</p>
+    <p class="doing"><b>Drag the rings</b> to reshape the stone. <b>Tap the deck</b> to set a
+       weight down, tap it again to lift it.</p>
+  </div>
+
+  <div class="plate" id="controls">
+    <button id="cut" type="button">cut finer</button>
+    <button id="shape" type="button" class="on">shape</button>
+    <button id="fall" type="button">let it fall</button>
+  </div>
+
+  <div class="plate" id="readout">
+    <div class="verdict" id="verdict">standing</div>
+    <dl>
+      <div class="stat"><dt>thrust</dt><dd id="hRange">—</dd></div>
+      <div class="stat"><dt>clears the face by</dt><dd id="margin">—</dd></div>
+      <div class="stat"><dt>total weight</dt><dd id="weight">—</dd></div>
+      <div class="stat"><dt>hinges</dt><dd id="hinges">—</dd></div>
+    </dl>
+  </div>
+</div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

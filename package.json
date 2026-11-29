@@ -1,0 +1,14 @@
+{
+  "name": "keystone",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "An arch you cut stone by stone. Limit analysis decides whether a line of thrust fits inside the masonry, and the page draws the whole family of lines that would do. No runtime dependencies; this file lists only the Node library the build imports, which nixpkgs does not carry (node, Playwright and the browsers come from the flake). jsdom is carried by the copied lockfile and imported by nothing.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "bash tools/check.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.3"
+  }
+}

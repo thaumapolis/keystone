@@ -59,6 +59,12 @@ export const DENSITY_STONE = 2400;                            // kg/m^3, a limes
 export const PHI_DEG = 30;                                    // dry stone joint
 export const MU = Math.tan((PHI_DEG * Math.PI) / 180);
 
+// How many thrusts across the admissible range keep their whole (a, c) polygon,
+// for the shaded envelope the page draws. Log-spacing in t is what that range
+// needs for the same reason the scan above does; below about 15 the envelope
+// visibly facets.
+const BAND_T_STEPS = 25;
+
 /* ---------------------------------------------------------------- geometry */
 
 /**
@@ -102,7 +108,8 @@ export function makeArch({ span, rise, thickness, blocks, density = DENSITY_STON
       jointTheta: thA,                             // radial plane at the block's left face
     });
   }
-  return { span, rise, thickness, blocks, density, yc, R, intrados, extrados, thLeft, thRight, dTheta, voussoirs };
+  const pointAt = (th, r) => [half + r * Math.cos(th), yc + r * Math.sin(th)];
+  return { span, rise, thickness, blocks, density, yc, R, intrados, extrados, thLeft, thRight, dTheta, voussoirs, pointAt };
 }
 
 /**
@@ -310,7 +317,7 @@ function bestMargin(prep, t, mu, iters = 18) {
 
 /**
  * Solve the arch. Returns whether it stands, the thrust range in kN, the best
- * (most centred) line, a family of admissible lines for the braid, and where
+ * (most centred) line, the vertices that bound every admissible line, and where
  * the stone is working hardest.
  */
 export function analyse(arch, loads, { mu = MU, tSteps = 64 } = {}) {
@@ -336,7 +343,7 @@ export function analyse(arch, loads, { mu = MU, tSteps = 64 } = {}) {
     return {
       stands: false, prep, margin: 0, W,
       hMin: null, hMax: null, hRangeOpen: { low: false, high: false },
-      best: null, family: [], weakest: null,
+      best: null, admissible: [], weakest: null,
     };
   }
   let best = at[0];
@@ -376,14 +383,18 @@ export function analyse(arch, loads, { mu = MU, tSteps = 64 } = {}) {
   if (hRangeOpen.high) tSmall = tLo;
   if (hRangeOpen.low) tBig = tHi;
 
-  // A family of admissible lines, for the braid: one per t across the range,
-  // taken at the centroid of that t's admissible polygon.
-  const family = [];
-  const spread = ok.filter((_, i) => i % Math.max(1, Math.floor(ok.length / 9)) === 0);
-  for (const r of spread) {
-    const [a, c] = polyCentroid(r.poly);
-    family.push({ a, c, t: r.t, s: r.s, H: 1 / r.t });
+  // Every line the stone can carry, not a sample of them. At a given thrust the
+  // admissible (a, c) region is a polygon, and a linear function of (a, c) is
+  // extremised at a vertex, so these vertices across the whole thrust range are
+  // exactly the envelope the page shades -- see `bandPoints`.
+  const admissible = [];
+  for (let i = 0; i < BAND_T_STEPS; i++) {
+    const f = i / (BAND_T_STEPS - 1);
+    const t = Math.exp(Math.log(tSmall) + (Math.log(tBig) - Math.log(tSmall)) * f);
+    const poly = regionAt(prep, t, 0, mu);
+    if (poly.length > 0) admissible.push({ t, verts: poly });
   }
+
   const [aB, cB] = polyCentroid(best.poly);
   const bestLine = { a: aB, c: cB, t: best.t, s: best.s, H: 1 / best.t };
 
@@ -401,7 +412,7 @@ export function analyse(arch, loads, { mu = MU, tSteps = 64 } = {}) {
     comfortable: margin > 1e-3,
     prep, margin, gridMargin: best.s, certificate: cert, W,
     hMin: 1 / tBig, hMax: 1 / tSmall, hRangeOpen,
-    best: bestLine, family,
+    best: bestLine, admissible,
     // Where the most centred available line comes closest to a face: the hinge
     // that opens first if the load grows.
     weakest: cert,
@@ -435,4 +446,71 @@ export function linePoints(prep, line, n = 160) {
     pts.push([x, line.a + line.c * x - line.t * prep.sumM(x)]);
   }
   return pts;
+}
+
+/**
+ * The envelope of every admissible line: at each x, the lowest and highest y
+ * that any admissible line reaches. Fat where the arch is comfortable, pinched
+ * to nothing where it is at its limit -- which is the claim the page makes,
+ * drawn instead of asserted.
+ */
+export function bandPoints(prep, admissible, n = 120) {
+  const out = [];
+  for (let i = 0; i <= n; i++) {
+    const x = (prep.span * i) / n;
+    const m = prep.sumM(x);
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const { t, verts } of admissible) {
+      for (const [a, c] of verts) {
+        const y = a + c * x - t * m;
+        if (y < lo) lo = y;
+        if (y > hi) hi = y;
+      }
+    }
+    // Clipped back to the stone. The solver enforces containment at 160 stations,
+    // so its admissible set is an outer approximation: across one station
+    // interval a line can corner outside a face by about |dS| / H * dx / 4, which
+    // measured 5.7 mm just off a 26 kN load at x = 2. No real line of thrust is
+    // outside the masonry, so this removes discretisation slop and no freedom.
+    out.push([x, Math.max(lo, prep.arch.intrados(x)), Math.min(hi, prep.arch.extrados(x))]);
+  }
+  return out;
+}
+
+/**
+ * Where a thrust line nearly touches a face. Each zone is a hinge waiting to
+ * happen: at the collapse load these are exactly the points the ring turns about,
+ * and the count is the mechanism Rankine counted.
+ *
+ * `within` is a fraction of the ring thickness rather than an absolute distance,
+ * so a thin arch and a thick one report their own near-misses.
+ *
+ * It takes the `prep` the line was solved against, which is what the signature is
+ * for: `prep` carries the load sums, so re-deriving one without the weights
+ * evaluates the line's own coefficients against a different arch. The markers then
+ * land where an unloaded ring would touch -- for the default arch with 26 kN
+ * standing on it, nowhere near the line the page actually draws.
+ */
+export function contactZones(prep, line, within = 0.03) {
+  const arch = prep.arch;
+  const zones = [];
+  for (let i = 0; i <= prep.samples; i++) {
+    const x = prep.xs[i];
+    const y = line.a + line.c * x - line.t * prep.sumM(x);
+    const di = y - prep.intr[i], de = prep.extr[i] - y;
+    const face = di < de ? 'intrados' : 'extrados';
+    const gap = Math.min(di, de);
+    if (gap > within * arch.thickness) continue;
+    const last = zones[zones.length - 1];
+    if (last && last.face === face && x - last.x < 0.06 * arch.span) {
+      // Keep the tightest station in the run, not its mean: the marker claims to
+      // be where the line touches the face, and averaging over a run put it 5 mm
+      // off the face it names.
+      if (gap < last.gap) { last.gap = gap; last.x = x; }
+    } else {
+      zones.push({ face, x, gap });
+    }
+  }
+  return zones.map(({ face, x }) => ({ face, x, y: face === 'intrados' ? arch.intrados(x) : arch.extrados(x) }));
 }

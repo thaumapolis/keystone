@@ -20,7 +20,7 @@
  *    a solver error for a while and was an error in this file.
  */
 import assert from 'node:assert/strict';
-import { analyse, certify, linePoints, makeArch } from '../src/statics.js';
+import { analyse, bandPoints, certify, contactZones, linePoints, makeArch } from '../src/statics.js';
 
 const checks = [];
 function check(name, fn) {
@@ -191,6 +191,70 @@ check('the limit is Rankine’s four-hinge mechanism, symmetric', () => {
   }
   assert.equal(zones.filter((z) => z.face === 'extrados').length, 2, JSON.stringify(zones));
   assert.equal(zones.filter((z) => z.face === 'intrados').length, 2, JSON.stringify(zones));
+});
+
+// --- the envelope the page shades -------------------------------------------
+
+// The shaded band is the page's whole claim made visible, so it is measured
+// against the stone rather than admired: it may never leave the masonry, it has
+// to close up when the load is the wrong shape, and it has to vanish when the
+// arch falls. Pixels cannot say any of that; these three can.
+
+check('the envelope stays inside the stone wherever it is drawn', () => {
+  const arch = makeArch({ span: 6, rise: 2.4, thickness: 0.45, blocks: 17 });
+  const solved = analyse(arch, [{ x: 2, W: 26 }]);
+  assert.ok(solved.stands, 'this case must stand, or the envelope is empty by construction');
+  const band = bandPoints(solved.prep, solved.admissible, 240);
+  assert.equal(band.length, 241, 'the envelope is sampled across the whole span');
+  for (const [x, lo, hi] of band) {
+    assert.ok(lo >= arch.intrados(x) - 1e-9, `envelope dips below the intrados at x=${x.toFixed(3)}`);
+    assert.ok(hi <= arch.extrados(x) + 1e-9, `envelope rises above the extrados at x=${x.toFixed(3)}`);
+    assert.ok(lo <= hi + 1e-12, `envelope inverts at x=${x.toFixed(3)}`);
+  }
+});
+
+check('weight on the crown pinches the envelope to a third of what it was', () => {
+  const arch = makeArch({ span: 6, rise: 2.4, thickness: 0.45, blocks: 17 });
+  const crownWidth = (loads) => {
+    const solved = analyse(arch, loads);
+    const band = bandPoints(solved.prep, solved.admissible, 200);
+    const [x, lo, hi] = band[100];
+    assert.equal(x, arch.span / 2, 'sample 100 of 200 is the crown');
+    return hi - lo;
+  };
+  const free = crownWidth([{ x: 2, W: 26 }]);
+  const loaded = crownWidth([{ x: 2, W: 26 }, { x: 3, W: 90 }]);
+  assert.ok(free > 0.2, `unloaded, the crown should have room: ${(free * 1000).toFixed(0)} mm`);
+  assert.ok(loaded < free / 3, `${(loaded * 1000).toFixed(0)} mm against ${(free * 1000).toFixed(0)} mm`);
+});
+
+check('an arch that cannot stand has no envelope at all', () => {
+  const arch = makeArch({ span: 6, rise: 2.4, thickness: 0.14, blocks: 17 });
+  const solved = analyse(arch, [{ x: 2, W: 26 }]);
+  assert.equal(solved.stands, false, 'this is the thin ring the page draws as fallen');
+  assert.equal(solved.admissible.length, 0,
+    `${solved.admissible.length} admissible cross-sections for an arch that cannot stand`);
+});
+
+check('the hinges it reports are joints the drawn line really touches', () => {
+  const arch = makeArch({ span: 6, rise: 2.4, thickness: 0.35, blocks: 17 });
+  const s = analyse(arch, [{ x: 2, W: 26 }]);
+  assert.ok(s.stands, 'this is the ring the page calls "standing, but only just"');
+  const zones = contactZones(s.prep, s.best, 0.04);
+  assert.ok(zones.length >= 3, `${zones.length} near-touches; three make the mechanism`);
+  for (const z of zones) {
+    const y = s.best.a + s.best.c * z.x - s.best.t * s.prep.sumM(z.x);
+    const face = z.face === 'intrados' ? arch.intrados(z.x) : arch.extrados(z.x);
+    assert.equal(z.y, face, 'a marker must be drawn on the face it names');
+    assert.ok(Math.abs(y - face) <= 0.04 * arch.thickness,
+      `the drawn line is ${(Math.abs(y - face) * 1000).toFixed(1)} mm off the face at x=${z.x.toFixed(2)}`);
+  }
+  // The point load is what drives the line against the stone, so one of the joints
+  // has to be under it. Evaluating the line against a prep built without the
+  // weights -- which is what this function used to do internally -- put every
+  // marker elsewhere, and on the default arch it invented a touch that is not there.
+  assert.ok(zones.some((z) => z.face === 'extrados' && Math.abs(z.x - 2) < 0.15),
+    `no hinge under the 26 kN load at x=2: ${JSON.stringify(zones.map((z) => [z.face, z.x]))}`);
 });
 
 // --- cost -------------------------------------------------------------------
