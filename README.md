@@ -12,6 +12,10 @@ An arch you cut out of stone with your fingers, and a solver that answers one bl
 
 **The claim worth checking.** Drag the crown up until it stops — that is a semicircle, and a semicircle's rise *is* its radius, which the crown ring's own label prints. Now drag the ring thin. The verdict goes amber at a ring about **5.4% of that radius**, and it is the same 5.4% whether the arch spans 2 m or 18 m. That number is [Heyman's](https://asmedigitalcollection.asme.org/appliedmechanicsreviews/article/64/5/050802/370002/On-the-Analysis-of-Minimum-Thickness-in-Circular) answer for a semicircular arch under its own weight — the classical *Couplet–Heyman* problem, published in 1966 as [The stone skeleton](https://www.sciencedirect.com/science/article/pii/0020768366900187) and rederived at length in that review. This page arrives at **0.0538** by searching for the one curve that fits, with no lookup table and no material constant, and a test pins it against 0.054 rather than against the solver's own output.
 
+![A semicircular arch whose ring reads 170 mm against a crown reading 3.00 m, verdict standing, thrust 9-10 kN, clearing the face by 16 mm](docs/shot-semicircle.png)
+
+*That is the check, photographed. A 6 m span with the crown dragged to where it stops is a semicircle of radius 3.00 m, and a ring of **170 mm** is 5.7% of it, so it stands -- with 16 mm to spare, on a thrust of 9 kN. Pull the ring to 160 mm and the verdict goes red. Both pictures come from `node tools/capture-card.mjs semicircle`, so this figure is the page rather than a drawing of it.*
+
 Scale-invariant, and that is the point: stone here is infinitely strong in compression, so nothing in the arithmetic carries a length. A Roman bridge and a garden seat obey the same ratio.
 
 ## What you are looking at
