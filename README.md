@@ -14,7 +14,7 @@ An arch you cut out of stone with your fingers, and a solver that answers one bl
 
 ![A semicircular arch whose ring reads 170 mm against a crown reading 3.00 m, verdict standing, thrust 9-10 kN, clearing the face by 16 mm](docs/shot-semicircle.png)
 
-*That is the check, photographed. A 6 m span with the crown dragged to where it stops is a semicircle of radius 3.00 m, and a ring of **170 mm** is 5.7% of it, so it stands -- with 16 mm to spare, on a thrust of 9 kN. Pull the ring to 160 mm and the verdict goes red. Both pictures come from `node tools/capture-card.mjs semicircle`, so this figure is the page rather than a drawing of it.*
+*That is the check, photographed. A 6 m span with the crown dragged to where it stops is a semicircle of radius 3.00 m, and a ring of **170 mm** is 5.7% of it, so it stands -- with 16 mm to spare, on a thrust of 9 kN. Pull the ring to 160 mm and the verdict goes red. The card above is `node tools/capture-card.mjs` and this figure is `node tools/capture-card.mjs semicircle`, so both are the page rather than a drawing of it.*
 
 Scale-invariant, and that is the point: stone here is infinitely strong in compression, so nothing in the arithmetic carries a length. A Roman bridge and a garden seat obey the same ratio.
 
