@@ -6,7 +6,7 @@ An arch you cut out of stone with your fingers, and a solver that answers one bl
 
 **▶ [Open it](https://thaumapolis.github.io/keystone/)** — no install, no network, nothing to build.
 
-*About that link: it is served by GitHub Pages from this repository — the same deploy that builds the [org front page](https://thaumapolis.github.io/) copies the committed `index.html` verbatim, so the link and the artifact are one file. That deploy runs on every push to the front page and once a day, so a commit from the last few hours can still be behind. It needs the network to load; once loaded the page asks for nothing else. Opening [`index.html`](index.html) from disk behaves identically and needs no network at all.*
+*About that link: it is served by GitHub Pages from this repository — the same deploy that builds the [org front page](https://thaumapolis.github.io/) copies the committed `index.html` verbatim, so the link and the artifact are one file. That deploy runs on every push to the front page  plus a best-effort scheduled run, so the copy on the wall can lag this repository, usually by hours and occasionally longer. It needs the network to load; once loaded the page asks for nothing else. Opening [`index.html`](index.html) from disk behaves identically and needs no network at all.*
 
 ![A masonry arch in a bridge, with a translucent mint band through the ring and a bright line inside it](docs/thumb.png)
 
