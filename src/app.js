@@ -17,7 +17,10 @@
 import { analyse, bandPoints, contactZones, linePoints, makeArch } from './statics.js';
 import * as view from './view.js';
 
-const canvas = document.getElementById('stage');
+// The cast is the seam: `getElementById` answers `HTMLElement`, and `getContext`,
+// `width` and `height` are canvas members. A renamed id stays a runtime failure;
+// a misspelled member stops being one.
+const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('stage'));
 const ctx = canvas.getContext('2d');
 const panel = {
   verdict: document.getElementById('verdict'),
@@ -340,7 +343,7 @@ fallButton.addEventListener('click', () => {
  * what the solve decided. No timers and no randomness, so a golden frame is a
  * fact about the code rather than about when it was taken.
  */
-window.keystone = {
+export const harness = {
   state,
   set(next = {}) {
     Object.assign(state, next);
@@ -365,6 +368,7 @@ window.keystone = {
   loads: () => state.loads.map((l) => ({ ...l })),
   zones: () => zones.map((z) => ({ ...z })),
 };
+window.keystone = harness;
 
 /**
  * The largest rectangle of canvas no panel covers, in CSS pixels.
